@@ -7,7 +7,9 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, which setup-python has no 3.9
+    # build for. 24.04 keeps the 3.9 floor (README: "Python 3.9+") tested.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
