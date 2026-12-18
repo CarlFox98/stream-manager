@@ -239,3 +239,7 @@ That is enough to keep a stray browser tab or a curious housemate out. It is not
 The updater reads GitHub **Releases** (not tags), so a version only reaches anyone once a Release is published for its tag.
 
 The dashboard shows a banner when a newer version is available on GitHub, with a one-click install (your current files are backed up to `.update-backup/` first, then hit **Restart** on the Overview tab to apply). Or from the command line: `python stream-manager.py --check-update` / `--update`.
+
+## License
+
+Released under the [MIT License](LICENSE) © 2026 NeoTheFox98 (CarlFox98).

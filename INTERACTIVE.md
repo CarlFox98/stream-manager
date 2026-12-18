@@ -5,9 +5,11 @@ a **Lucky Wheel** and a **Risky Wheel**, plus a **quote system**, all triggerabl
 by **chat commands** and/or **Twitch channel-point redeems**, with **PRISM-styled
 OBS overlay animations** and **chat replies**.
 
-It's built the same way as the rest of the app: standard-library only (raw TLS
-IRC instead of a websocket dependency; channel-point **polling** via the Helix
-API instead of EventSub), local by default, no external services.
+It's built the same way as the rest of the app: local by default, no external
+services. Chat is raw TLS IRC (standard library). Channel-point redemptions
+arrive over Twitch **EventSub** (websocket) when `websocket-client` is
+installed, with Helix **polling** as an automatic fallback (see
+[EventSub](#eventsub-near-instant--raidsbitssubs) below).
 
 ---
 
@@ -317,7 +319,7 @@ results* feed; you grant those yourself.
 |---|---|---|
 | `interactive_enabled` | `true` | Master switch for the whole interactive layer |
 | `command_prefix` | `"!"` | Chat command prefix |
-| `redeem_poll_interval` | `3` | Seconds between channel-point redemption polls |
+| `redeem_poll_interval` | `3` | Seconds between channel-point redemption polls (fallback when EventSub is down; minimum 2) |
 | `wheels.lucky` / `wheels.risky` | see file | Title, color, weighted segments |
 | `redeems.auto_fulfill` | `true` | Mark redemptions FULFILLED after handling (points spent). Set `false` to leave them in your queue |
 | `redeems.<action>` | see file | Per-redeem `title`, `cost`, `enabled`, `prompt`, plus limits `global_cooldown`, `max_per_user_per_stream`, `max_per_stream` |
@@ -329,7 +331,7 @@ results* feed; you grant those yourself.
 
 ```
 Twitch chat ──IRC/TLS──► chat.py ─┐
-Channel points ─Helix poll─► redeems.py ─┤──► games.py ──► effects.py ──poll──► overlays (wheel/coinflip .html)
+Channel points ─EventSub ws (Helix poll fallback)─► redeems.py ─┤──► games.py ──► effects.py ──poll──► overlays (wheel/coinflip .html)
 Dashboard test button ──────────┘            │
                                              └──► chat.say (chat reply)
                         twitch_auth.py  (user token via Authorization Code + local callback, cached + refreshed)
@@ -339,7 +341,8 @@ Dashboard test button ──────────┘            │
   `/auth/callback` redirect (one-click browser login, PKCE or secret); cache +
   refresh; resolves `broadcaster_id`.
 - **chat.py**: raw TLS IRC client (`irc.chat.twitch.tv:6697`), tags parsing, reconnect, `say()`.
-- **redeems.py**: ensures rewards exist, polls the UNFULFILLED queue, dispatches, fulfils.
+- **eventsub.py**: EventSub websocket; routes redemptions to redeems.py and raid/bits/subs to the hype overlay.
+- **redeems.py**: ensures rewards exist, dispatches and fulfils redemptions; polls the UNFULFILLED queue only while EventSub is down.
 - **games.py**: coinflip / 50-50 / weighted wheels + the chat-command dispatcher.
 - **quotes.py**: numbered, JSON-persisted quote book (`data/quotes.json`).
 - **effects.py**: in-memory event bus; overlays long-poll `/api/effects/<channel>?since=<id>`.
@@ -351,12 +354,12 @@ New HTTP endpoints: `GET /api/effects/<channel>`, `GET /api/interactive`,
 `POST /api/quotes/delete`. State-changing `POST`s require the `X-SM-Token`
 header the dashboard sends automatically.
 
-### Why polling instead of EventSub
-Channel-point EventSub needs a websocket client; the Helix
-`Get Custom Reward Redemptions` endpoint is pollable with the standard library
-and matches the app's existing status-poll design. Latency is just
-`redeem_poll_interval` seconds. If you ever want sub-second redemptions, dropping
-in an EventSub websocket is a clean future upgrade.
+### EventSub first, polling as the fallback
+Redemptions come in over EventSub when `websocket-client` is installed and the
+socket is up; `redeems.status['transport']` reads `"eventsub"` and the poller
+stands down. If the package is missing or the socket drops, redeems.py falls
+back to polling the Helix `Get Custom Reward Redemptions` endpoint every
+`redeem_poll_interval` seconds, so redemptions always work either way.
 
 ---
 
