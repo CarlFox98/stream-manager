@@ -4,4 +4,4 @@
 #
 # Pinned to the 2.x line: 2.0 renamed FastMCP to MCPServer, and a future 3.0
 # may break the API the same way. Bump the ceiling after testing.
-mcp>=2.2,<3
+mcp>=2.3.0,<3
